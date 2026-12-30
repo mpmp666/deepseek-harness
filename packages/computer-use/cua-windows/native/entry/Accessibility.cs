@@ -152,8 +152,17 @@ internal static class Accessibility
                 var prefix = context.Ax(document.Clone);
                 context.Ax(() => { prefix.MoveEndpointByRange(TextPatternRangeEndpoint.End, ranges[0], TextPatternRangeEndpoint.Start); return true; });
                 var start = context.Ax(() => prefix.GetText(context.Config.MaxResponseBytes)).Length;
-                selectedText = context.Ax(() => ranges[0].GetText(context.Config.MaxResponseBytes));
-                selection = new(start, selectedText.Length);
+                // Edge's address bar selection range faults in GetText and cannot be cloned; read a document range moved to the selection.
+                var selectedRange = context.Ax(document.Clone);
+                context.Ax(() =>
+                {
+                    selectedRange.MoveEndpointByRange(TextPatternRangeEndpoint.Start, ranges[0], TextPatternRangeEndpoint.Start);
+                    selectedRange.MoveEndpointByRange(TextPatternRangeEndpoint.End, ranges[0], TextPatternRangeEndpoint.End);
+                    return true;
+                });
+                var rangeText = context.Ax(() => selectedRange.GetText(context.Config.MaxResponseBytes));
+                selectedText = rangeText;
+                selection = new(start, rangeText.Length);
             }
         }
         var bounds = Property(element, AutomationElement.BoundingRectangleProperty) is System.Windows.Rect rectangle && !rectangle.IsEmpty
